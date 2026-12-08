@@ -1,0 +1,47 @@
+# pubspec.yaml
+name: rohnamoi_omuzgor
+description: "Фазои кории омӯзгор"
+publish_to: "none"
+
+# Формат: major.minor.patch+build
+version: 1.0.1+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Файлҳо ва архивҳо
+  archive: ^4.0.7
+  file_picker: ^10.3.2
+  xml: ^6.5.0
+
+  # Шабака ва пайвандҳо
+  http: ^1.4.0
+  url_launcher: ^6.3.2
+
+  # PDF ва чоп
+  pdf: ^3.11.3
+  printing: ^5.14.2
+
+  # Нигоҳдории маълумот ва формат
+  intl: ^0.20.2
+  shared_preferences: ^2.5.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/
+
+  fonts:
+    - family: Tajik
+      fonts:
+        - asset: assets/tajik.ttf
