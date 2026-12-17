@@ -209,3 +209,11 @@ create trigger records_report
 -- ============================================================
 alter publication supabase_realtime add table public.reports;
 alter publication supabase_realtime add table public.templates;
+
+-- ============================================================
+-- 6. ДАСТРАСИИ API (ҳуқуқҳои асосӣ; RLS боз ҳам ҳар сатрро месанҷад)
+-- ============================================================
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.templates to authenticated;
+grant select, insert, update, delete on public.user_records to authenticated;
+grant select, update on public.reports to authenticated;
