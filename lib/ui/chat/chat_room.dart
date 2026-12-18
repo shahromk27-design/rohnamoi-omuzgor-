@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../chat/chat_models.dart';
+import '../../chat/chat_files.dart';
 import '../../chat/chat_store.dart';
 import '../../chat/helper_bot.dart';
 import '../../chat/mtitr_ai.dart';
@@ -172,7 +173,8 @@ class _ChatRoomState extends State<ChatRoom> {
   }
 
   Future<void> openFile(ChatAttachment file) => runAction(context, () async {
-    final opened = await openInOffice(file.name, file.bytes);
+    final bytes = await ChatFiles.bytesOf(file);
+    final opened = await openInOffice(file.name, bytes);
     if (mounted && !opened) message(context, 'Файл боргирӣ шуд.');
   });
 
@@ -200,7 +202,7 @@ class _ChatRoomState extends State<ChatRoom> {
           Divider(height: 1, color: Fx.cyan.withValues(alpha: .2)),
           Expanded(child: _messages()),
           if (aiBusy) _typing(),
-          if (chat.kind == ChatKind.helper) _quick(),
+          if (chat.kind == ChatKind.helper && !store.supportLive) _quick(),
           _composer(),
         ],
       );
@@ -213,8 +215,14 @@ class _ChatRoomState extends State<ChatRoom> {
         MtitrAi.configured(widget.workspace)
             ? 'Ёвари зеҳни сунъӣ · пайваст'
             : 'Ёвари зеҳни сунъӣ · сервер пайваст нест',
-      ChatKind.helper => 'Ҳамеша онлайн · бе интернет ҳам кор мекунад',
-      ChatKind.announce => 'Танҳо маъмурият менависад',
+      ChatKind.helper =>
+        store.supportLive
+            ? 'Маъмурияти барнома · ҷавоб дар ҳамин ҷо'
+            : 'Ҳамеша онлайн · бе интернет ҳам кор мекунад',
+      ChatKind.announce =>
+        chat.readOnly
+            ? 'Танҳо маъмурият менависад'
+            : 'Шумо маъмурият ҳастед · эълон ба ҳама меравад',
       ChatKind.group =>
         '${chat.members.length + 1} аъзо · ${chat.onlineCount} онлайн',
       ChatKind.direct =>
@@ -403,8 +411,13 @@ class _ChatRoomState extends State<ChatRoom> {
         ),
       );
     }
+    // Файл аз компютер (Word, Excel, PDF, расм): гурӯҳ, шахсӣ,
+    // «Мушовир» (ба маъмурият) ва «Эълонҳо» (танҳо маъмурият).
     final canAttach =
-        chat.kind == ChatKind.group || chat.kind == ChatKind.direct;
+        chat.kind == ChatKind.group ||
+        chat.kind == ChatKind.direct ||
+        (chat.kind == ChatKind.helper && store.supportLive) ||
+        (chat.kind == ChatKind.announce && !chat.readOnly);
     final hasText = input.text.trim().isNotEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
@@ -438,7 +451,11 @@ class _ChatRoomState extends State<ChatRoom> {
                 decoration: fxInput(
                   hint: switch (chat.kind) {
                     ChatKind.ai => 'Аз МТИТР AI пурсед…',
-                    ChatKind.helper => 'Дар бораи барнома пурсед…',
+                    ChatKind.announce => 'Эълон нависед — ба ҳамаи омӯзгорон меравад…',
+                    ChatKind.helper =>
+                      store.supportLive
+                          ? 'Саволи худро ба маъмурият нависед…'
+                          : 'Дар бораи барнома пурсед…',
                     _ => 'Паём нависед…',
                   },
                 ),

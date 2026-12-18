@@ -1,12 +1,14 @@
 // lib/namuna/admin/admin_page.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../chat/support_service.dart';
 import '../../office_tpl/roles.dart';
 import '../namuna_models.dart';
 import '../namuna_repo.dart';
 import 'admin_categories_tab.dart';
 import 'admin_docs_tab.dart';
 import 'admin_helpers_tab.dart';
+import 'admin_support_tab.dart';
 import 'admin_templates_tab.dart';
 
 /// «Панели идораи Намунаҳо» — танҳо барои admin ва ёрдамчӣ (editor).
@@ -21,6 +23,7 @@ class _NamunaAdminPageState extends State<NamunaAdminPage> {
   List<DocCategory> categories = const [];
   List<DocTemplate> templates = const [];
   List<UserDoc> docs = const [];
+  List<SupportThread> threads = const [];
   final subs = <StreamSubscription<Object?>>[];
 
   bool get allowed => Roles.canManageTemplates;
@@ -48,6 +51,12 @@ class _NamunaAdminPageState extends State<NamunaAdminPage> {
           (v) => setState(() => docs = v),
           onError: (Object _) {},
         ),
+      )
+      ..add(
+        SupportService.watchThreads().listen(
+          (v) => setState(() => threads = v),
+          onError: (Object _) {},
+        ),
       );
   }
 
@@ -68,6 +77,7 @@ class _NamunaAdminPageState extends State<NamunaAdminPage> {
       );
     }
     final fresh = docs.where((d) => d.status == DocStatus.sent).length;
+    final questions = threads.fold(0, (sum, t) => sum + t.unread);
     final tabs = [
       const Tab(icon: Icon(Icons.folder_rounded), text: 'Категорияҳо'),
       const Tab(icon: Icon(Icons.description_rounded), text: 'Намунаҳо'),
@@ -79,6 +89,14 @@ class _NamunaAdminPageState extends State<NamunaAdminPage> {
         ),
         text: 'Ҳуҷҷатҳо',
       ),
+      Tab(
+        icon: Badge(
+          isLabelVisible: questions > 0,
+          label: Text('$questions'),
+          child: const Icon(Icons.support_agent_rounded),
+        ),
+        text: 'Мушовир',
+      ),
       if (isAdmin)
         const Tab(icon: Icon(Icons.groups_rounded), text: 'Ёрдамчиён'),
     ];
@@ -86,6 +104,7 @@ class _NamunaAdminPageState extends State<NamunaAdminPage> {
       AdminCategoriesTab(categories: categories, templates: templates),
       AdminTemplatesTab(categories: categories, templates: templates),
       AdminDocsTab(docs: docs),
+      AdminSupportTab(threads: threads),
       if (isAdmin) const AdminHelpersTab(),
     ];
     return DefaultTabController(

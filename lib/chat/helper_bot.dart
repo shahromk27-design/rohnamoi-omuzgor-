@@ -33,6 +33,21 @@ class HelperBot {
     ],
   );
 
+  /// Салом, вақте ки «Мушовир» ба маъмурият пайваст аст.
+  static ChatMessage adminWelcome(String id) => ChatMessage(
+    id: id,
+    author: 'Маъмурият',
+    text:
+        'Салом! Ин чат бевосита бо маъмурияти «Роҳнамои омӯзгор» аст 👋\n'
+        'Саволи худро нависед — маъмурият ба шумо дар ҳамин ҷо ҷавоб медиҳад.',
+    time: DateTime.now(),
+    mine: false,
+    actions: const [
+      HelperAction('Намунаҳо', HelperTarget.templates),
+      HelperAction('Пурсидан аз МТИТР AI', HelperTarget.aiChat),
+    ],
+  );
+
   /// Ҷавоб ба савол. Агар ҷавоби тайёр набошад — ростқавлона мегӯяд ва роҳ нишон медиҳад.
   static ChatMessage answer(String question) {
     final q = question.toLowerCase();

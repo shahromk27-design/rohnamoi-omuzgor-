@@ -9,12 +9,23 @@ enum ChatKind { ai, helper, announce, group, direct }
 
 /// Файли замимашуда (масалан, ҳуҷҷати Word аз барнома).
 class ChatAttachment {
-  const ChatAttachment(this.name, this.bytes);
+  const ChatAttachment(this.name, this.bytes, {this.remotePath, this.remoteSize = 0});
   final String name;
+
+  /// Файл дар хотира. Барои файли сервер (remotePath) — холӣ, то боргирӣ.
   final Uint8List bytes;
 
+  /// Роҳи файл дар Supabase Storage (chat-files) ё null.
+  final String? remotePath;
+  final int remoteSize;
+
+  /// Файл дар сервер аст ва ҳанӯз боргирӣ нашудааст.
+  bool get isRemote => bytes.isEmpty && remotePath != null;
+
+  int get length => bytes.isEmpty ? remoteSize : bytes.length;
+
   String get sizeText {
-    final kb = bytes.length / 1024;
+    final kb = length / 1024;
     return kb < 1024
         ? '${kb.ceil()} KB'
         : '${(kb / 1024).toStringAsFixed(1)} MB';
@@ -115,8 +126,11 @@ class Chat {
 
   ChatMessage? get last => messages.isEmpty ? null : messages.last;
 
-  /// Танҳо директор/admin дар «Эълонҳо» менависад.
-  bool get readOnly => kind == ChatKind.announce;
+  /// Оё корбари ҷорӣ дар «Эълонҳо» менависад (admin ё ёрдамчӣ).
+  static bool canAnnounce = false;
+
+  /// Дигарон «Эълонҳо»-ро танҳо мехонанд.
+  bool get readOnly => kind == ChatKind.announce && !canAnnounce;
 
   int get onlineCount => members.where((m) => m.online).length;
 }

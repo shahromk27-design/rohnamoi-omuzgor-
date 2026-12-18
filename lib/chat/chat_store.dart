@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'chat_models.dart';
 import 'helper_bot.dart';
+import '../office_tpl/roles.dart';
+import 'announce_service.dart';
+import 'support_service.dart';
 
 /// Анбори чатҳо. Ҳоло дар хотираи барнома (паёмҳои намунавӣ бо нишонаи «Намуна»);
 /// дар қадами Supabase ҳамин класс ба ҷадвалҳои chats / messages пайваст мешавад.
@@ -26,11 +29,143 @@ class ChatStore extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _support?.cancel();
+    _announce?.cancel();
     super.dispose();
+  }
+
+  // ---------- Мушовир ва Эълонҳо (Supabase) ----------
+
+  StreamSubscription<List<SupportMessage>>? _support;
+  StreamSubscription<List<Announcement>>? _announce;
+
+  /// true — «Мушовир» ба маъмурият пайваст аст (на ҷавобҳои худкор).
+  bool supportLive = false;
+
+  /// true — «Эълонҳои мактаб» аз сервер меояд.
+  bool announceLive = false;
+
+  /// Паёмҳое, ки ҳоло фиристода мешаванд (то аз сервер баргарданд).
+  final _pending = <ChatMessage>[];
+  final _pendingAnnounce = <ChatMessage>[];
+  DateTime _announceSeen = DateTime.fromMillisecondsSinceEpoch(0);
+
+  void _connectCloud() {
+    if (!SupportService.available) return;
+    supportLive = true;
+    announceLive = true;
+    _support = SupportService.watchMine().listen(
+      _applySupport,
+      onError: (Object _) {},
+    );
+    _applySupport(const []);
+    final chat = announceChat;
+    chat.messages.clear();
+    chat.unread = 0;
+    AnnounceService.lastSeen().then((t) => _announceSeen = t);
+    _announce = AnnounceService.watch().listen(
+      _applyAnnounce,
+      onError: (Object _) {},
+    );
+    Roles.load().then((_) {
+      Chat.canAnnounce = Roles.canManageTemplates;
+      notifyListeners();
+    });
+  }
+
+  /// Паёми муваққатӣ ба паёми сервер расид?
+  static bool _same(ChatMessage p, String body, ChatAttachment? file) =>
+      p.text == body && (p.file?.name ?? '') == (file?.name ?? '');
+
+  void _applySupport(List<SupportMessage> remote) {
+    final chat = helperChat;
+    final mapped = [
+      for (final m in remote)
+        ChatMessage(
+          id: 'sup_${m.id}',
+          author: m.fromAdmin ? m.senderName : me,
+          text: m.body,
+          time: m.time,
+          mine: !m.fromAdmin,
+          file: m.file,
+          status: m.fromAdmin
+              ? MessageStatus.sent
+              : m.readByAdmin
+              ? MessageStatus.read
+              : MessageStatus.sent,
+        ),
+    ];
+    _pending.removeWhere(
+      (p) =>
+          p.status != MessageStatus.failed &&
+          remote.any((m) => !m.fromAdmin && _same(p, m.body, m.file)),
+    );
+    chat.messages
+      ..clear()
+      ..add(HelperBot.adminWelcome('sup_welcome'))
+      ..addAll(mapped)
+      ..addAll(_pending);
+    chat.unread = remote.where((m) => m.fromAdmin && !m.readByTeacher).length;
+    notifyListeners();
+  }
+
+  void _applyAnnounce(List<Announcement> remote) {
+    final chat = announceChat;
+    _pendingAnnounce.removeWhere(
+      (p) =>
+          p.status != MessageStatus.failed &&
+          remote.any((a) => _same(p, a.body, a.file)),
+    );
+    chat.messages
+      ..clear()
+      ..addAll([
+        for (final a in remote)
+          ChatMessage(
+            id: 'ann_${a.id}',
+            author: a.authorName,
+            text: a.body,
+            time: a.time,
+            mine: AnnounceService.isMine(a),
+            file: a.file,
+          ),
+      ])
+      ..addAll(_pendingAnnounce);
+    chat.unread = remote
+        .where((a) => !AnnounceService.isMine(a) && a.time.isAfter(_announceSeen))
+        .length;
+    notifyListeners();
+  }
+
+  /// Паём ба «Мушовир» ё «Эълонҳо» (матн ва/ё файл) — ба сервер.
+  ChatMessage _sendCloud(Chat chat, String text, ChatAttachment? file) {
+    final message = ChatMessage(
+      id: nextId(),
+      author: me,
+      text: text.trim(),
+      time: DateTime.now(),
+      mine: true,
+      file: file,
+      status: MessageStatus.sending,
+    );
+    if (message.text.isEmpty && file == null) return message;
+    final announce = chat.kind == ChatKind.announce;
+    (announce ? _pendingAnnounce : _pending).add(message);
+    chat.messages.add(message);
+    notifyListeners();
+    final future = announce
+        ? AnnounceService.post(message.text, file: file)
+        : SupportService.send(message.text, file: file);
+    future.catchError((Object _) {
+      message.status = MessageStatus.failed;
+      notifyListeners();
+    });
+    return message;
   }
 
   Chat get aiChat => chats.firstWhere((c) => c.kind == ChatKind.ai);
   Chat get helperChat => chats.firstWhere((c) => c.kind == ChatKind.helper);
+  Chat get announceChat =>
+      chats.firstWhere((c) => c.kind == ChatKind.announce);
 
   /// Тартиб: AI, мушовир, эълонҳо (часпонида), баъд аз рӯи паёми охирин.
   List<Chat> get sorted {
@@ -55,12 +190,23 @@ class ChatStore extends ChangeNotifier {
 
   void markRead(Chat chat) {
     if (chat.unread == 0) return;
+    if (chat.kind == ChatKind.helper && supportLive) {
+      SupportService.markReadByTeacher().catchError((Object _) {});
+    }
+    if (chat.kind == ChatKind.announce && announceLive) {
+      _announceSeen = DateTime.now();
+      AnnounceService.markSeen();
+    }
     chat.unread = 0;
     notifyListeners();
   }
 
   /// Фиристодани паём (матн ва/ё файл).
   ChatMessage send(Chat chat, {String text = '', ChatAttachment? file}) {
+    if ((chat.kind == ChatKind.helper && supportLive) ||
+        (chat.kind == ChatKind.announce && announceLive)) {
+      return _sendCloud(chat, text, file);
+    }
     final message = ChatMessage(
       id: nextId(),
       author: me,
@@ -101,11 +247,22 @@ class ChatStore extends ChangeNotifier {
 
   void deleteMessage(Chat chat, ChatMessage message) {
     if (!message.mine) return;
+    final id = message.id.startsWith('ann_')
+        ? int.tryParse(message.id.substring(4))
+        : null;
+    if (id != null) {
+      // Эълони сервер — барои ҳама нест мешавад (Realtime рӯйхатро нав мекунад).
+      AnnounceService.delete(id).catchError((Object _) {});
+      return;
+    }
+    if (message.id.startsWith('sup_')) return;
     chat.messages.remove(message);
     notifyListeners();
   }
 
   void clear(Chat chat) {
+    // Гуфтугӯ бо маъмурият дар сервер аст — тоза намешавад.
+    if (chat.kind == ChatKind.helper && supportLive) return;
     chat.messages.clear();
     if (chat.kind == ChatKind.helper) {
       chat.messages.add(HelperBot.welcome(nextId()));
@@ -269,7 +426,7 @@ class ChatStore extends ChangeNotifier {
       Chat(
         id: 'helper',
         title: 'Мушовири Роҳнамои омӯзгор',
-        description: 'Кӯмак дар бораи барнома',
+        description: 'Маъмурияти барнома',
         kind: ChatKind.helper,
         icon: Icons.support_agent_rounded,
         color: const Color(0xff00E6A8),
@@ -284,7 +441,7 @@ class ChatStore extends ChangeNotifier {
         icon: Icons.campaign_rounded,
         color: const Color(0xffFFD166),
         pinned: true,
-        demo: true,
+        demo: !SupportService.available,
         members: colleagues,
         unread: 1,
         messages: [
@@ -389,6 +546,6 @@ class ChatStore extends ChangeNotifier {
         ],
       ),
     ];
-    return ChatStore._(chats, colleagues);
+    return ChatStore._(chats, colleagues).._connectCloud();
   }
 }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../chat/chat_models.dart';
 import '../../chat/chat_store.dart';
 import '../../data.dart';
+import '../../namuna/admin/admin_support_tab.dart';
+import '../../office_tpl/roles.dart';
 import '../fx/fx_background.dart';
 import '../fx/fx_colors.dart';
 import '../fx/fx_nav.dart';
@@ -50,7 +52,25 @@ class _ChatPageState extends State<ChatPage> {
     return null;
   }
 
+  @override
+  void initState() {
+    super.initState();
+    Roles.load().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   void open(Chat chat) {
+    // Барои маъмурият «Мушовир» — рӯйхати саволҳои ҳамаи омӯзгорон.
+    if (chat.kind == ChatKind.helper &&
+        store.supportLive &&
+        Roles.canManageTemplates) {
+      Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => const SupportInboxPage()),
+      );
+      return;
+    }
     store.markRead(chat);
     if (wide) {
       setState(() => selectedId = chat.id);

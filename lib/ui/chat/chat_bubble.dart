@@ -184,7 +184,10 @@ class ChatBubble extends StatelessWidget {
 
   Widget _file(ChatAttachment file) {
     final ext = file.name.split('.').last.toLowerCase();
-    final image = ['png', 'jpg', 'jpeg', 'gif', 'webp'].contains(ext);
+    // Расми сервер то боргирӣ ҳамчун файл нишон дода мешавад.
+    final image =
+        !file.isRemote &&
+        ['png', 'jpg', 'jpeg', 'gif', 'webp'].contains(ext);
     if (image) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
