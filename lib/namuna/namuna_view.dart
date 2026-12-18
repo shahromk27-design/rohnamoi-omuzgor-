@@ -7,7 +7,7 @@ import '../data.dart';
 import '../office_tpl/roles.dart';
 import '../ui/app_theme.dart';
 import '../ui/common.dart';
-import '../ui/dialogs.dart';
+import 'admin/admin_page.dart';
 import 'namuna_actions.dart';
 import 'namuna_cards.dart';
 import 'namuna_detail_page.dart';
@@ -15,7 +15,6 @@ import 'namuna_models.dart';
 import 'namuna_parts.dart';
 import 'namuna_repo.dart';
 import 'namuna_sync.dart';
-import 'namuna_upload_dialog.dart';
 
 /// Саҳифаи «Намунаҳо»: категорияҳо ва ҳуҷҷатҳои маъмурият,
 /// «Ҳуҷҷатҳои ман» бо ҳолат, пур кардан дар барнома ва асбобҳо.
@@ -76,7 +75,11 @@ class _NamunaViewState extends State<NamunaView> {
       ..add(
         NamunaRepo.watchTemplates().listen(
           (v) => setState(() {
-            templates = v;
+            // Админ дар ин ҷо ҳамонро мебинад, ки омӯзгорон мебинанд.
+            templates = [
+              for (final t in v)
+                if (t.published) t,
+            ];
             loaded = true;
             failed = false;
           }),
@@ -124,92 +127,10 @@ class _NamunaViewState extends State<NamunaView> {
     ),
   );
 
-  Future<void> upload([String? inCategoryId]) async {
-    if (categories.isEmpty) {
-      message(context, 'Аввал «Категорияи нав» созед.');
-      return;
-    }
-    if (await showNamunaUpload(context, categories, categoryId: inCategoryId) &&
-        mounted) {
-      message(context, 'Намуна бор шуд ва ба ҳамаи омӯзгорон намоён аст.');
-    }
-  }
-
-  Future<void> deleteTemplate(DocTemplate t) async {
-    if (!await confirm(
-      context,
-      'Нест кардани намуна',
-      '«${t.title}» барои ҳамаи омӯзгорон нест карда мешавад.',
-    )) {
-      return;
-    }
-    if (mounted) await runAction(context, () => NamunaRepo.deleteTemplate(t));
-  }
-
-  Future<void> newCategory() async {
-    final name = await ask(context, 'Категорияи нав', 'Номи категория');
-    if (name == null || name.trim().isEmpty || !mounted) return;
-    await runAction(
-      context,
-      () => NamunaRepo.saveCategory(
-        title: name,
-        color: categories.length,
-        sort: categories.length + 1,
-      ),
-    );
-  }
-
-  Future<void> categoryMenu(DocCategory c) async {
-    final choice = await showModalBottomSheet<int>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_rounded),
-              title: const Text('Иваз кардани ном'),
-              onTap: () => Navigator.pop(context, 0),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline_rounded),
-              title: const Text('Нест кардани категория'),
-              onTap: () => Navigator.pop(context, 1),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 0) {
-      final name = await ask(
-        context,
-        'Номи категория',
-        'Ном',
-        initial: c.title,
-      );
-      if (name == null || name.trim().isEmpty || !mounted) return;
-      await runAction(
-        context,
-        () => NamunaRepo.saveCategory(
-          id: c.id,
-          title: name,
-          icon: c.icon,
-          color: c.color,
-          sort: c.sort,
-        ),
-      );
-    } else {
-      final ok = await confirm(
-        context,
-        'Нест кардани категория',
-        '«${c.title}» ва ҳамаи намунаҳои он нест карда мешаванд.',
-      );
-      if (ok && mounted) {
-        await runAction(context, () => NamunaRepo.deleteCategory(c.id));
-      }
-    }
-  }
+  void openAdmin() => Navigator.push<void>(
+    context,
+    MaterialPageRoute(builder: (_) => const NamunaAdminPage()),
+  );
 
   // ---------- Намуд ----------
 
@@ -302,19 +223,12 @@ class _NamunaViewState extends State<NamunaView> {
           ],
         ),
       ),
-      if (manager) ...[
-        OutlinedButton.icon(
-          onPressed: newCategory,
-          icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-          label: const Text('Категорияи нав'),
-        ),
-        const SizedBox(width: 8),
+      if (manager)
         FilledButton.icon(
-          onPressed: upload,
-          icon: const Icon(Icons.upload_rounded, size: 18),
-          label: const Text('Бор кардани намуна'),
+          onPressed: openAdmin,
+          icon: const Icon(Icons.admin_panel_settings_rounded, size: 18),
+          label: const Text('Панели идора'),
         ),
-      ],
     ],
   );
 
@@ -378,32 +292,15 @@ class _NamunaViewState extends State<NamunaView> {
 
   List<Widget> _categoryBlock(BuildContext context, DocCategory c) {
     final list = inCategory(c.id);
-    if (list.isEmpty && (!manager || filtering)) return const [];
+    if (list.isEmpty) return const [];
     return [
       NamunaHeading(
         text: c.title,
         icon: categoryIcon(c.icon),
         tone: categoryTone(c.color),
         count: list.length,
-        trailing: [
-          if (manager) ...[
-            IconButton(
-              tooltip: 'Бор кардани намуна ба ин категория',
-              onPressed: () => upload(c.id),
-              icon: const Icon(Icons.add_rounded),
-            ),
-            IconButton(
-              tooltip: 'Танзими категория',
-              onPressed: () => categoryMenu(c),
-              icon: const Icon(Icons.more_horiz_rounded),
-            ),
-          ],
-        ],
       ),
-      if (list.isEmpty)
-        _note(context, 'Ҳоло намуна нест. «+»-ро пахш кунед.')
-      else
-        _templateGrid(list),
+      _templateGrid(list),
     ];
   }
 
@@ -416,7 +313,6 @@ class _NamunaViewState extends State<NamunaView> {
         template: t,
         subtitle: categoryTitle(t.categoryId),
         onTap: () => openTemplate(t),
-        onDelete: manager ? () => deleteTemplate(t) : null,
       );
     },
   );

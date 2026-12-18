@@ -256,17 +256,6 @@ class _ProfileSettingsState extends State<ProfileSettings> {
             if (mounted) setState(() {});
           },
         ),
-        _switch(
-          icon: Icons.admin_panel_settings_outlined,
-          title: 'Ҳолати санҷиш: admin',
-          subtitle:
-              'Муваққатӣ — то тайёр шудани admin: «Бор кардани намуна» дар «Намунаҳо»',
-          value: Roles.devAdmin,
-          onChanged: (v) async {
-            await Roles.setDevAdmin(v);
-            if (mounted) setState(() {});
-          },
-        ),
         _row(
           icon: Icons.auto_awesome,
           title: 'МТИТР AI · сервер',
