@@ -32,6 +32,7 @@ class ZoomGuide extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: ExpansionTile(
+        key: PageStorageKey<String>('zoom_guide_${forHost ? 'host' : 'guest'}'),
         shape: const Border(),
         collapsedShape: const Border(),
         leading: Container(

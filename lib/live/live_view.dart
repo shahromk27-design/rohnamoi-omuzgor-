@@ -171,6 +171,7 @@ class _LiveViewState extends State<LiveView> {
           Card(
             margin: EdgeInsets.zero,
             child: ExpansionTile(
+              key: const PageStorageKey<String>('live_ended_list'),
               shape: const Border(),
               collapsedShape: const Border(),
               leading: const Icon(Icons.history_rounded),

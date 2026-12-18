@@ -14,6 +14,17 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function publishableKey(): string {
+  const legacy = Deno.env.get("SUPABASE_ANON_KEY");
+  if (legacy) return legacy;
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}") as Record<string, string>;
+    return keys["default"] ?? Object.values(keys)[0] ?? "";
+  } catch {
+    return "";
+  }
+}
+
 class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -88,7 +99,7 @@ Deno.serve(async (req) => {
   try {
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
+      publishableKey(),
       { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } },
     );
     const { data: auth } = await supabase.auth.getUser();
