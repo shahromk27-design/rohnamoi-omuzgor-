@@ -1,19 +1,25 @@
 // lib/ui/dashboard.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../books/study_books.dart';
 import '../chat/chat_models.dart';
 import '../chat/chat_store.dart';
 import '../cloud/auth_service.dart';
 import '../cloud/supabase_config.dart';
 import '../content/template_catalog.dart';
 import '../data.dart';
+import '../learning/python_page.dart';
+import '../learning/quiz_page.dart';
 import '../profile/my_info.dart';
 import '../richdoc/fillable_docs.dart';
 import 'ai_panel.dart';
 import 'bottom_bar.dart';
 import 'chat/chat_page.dart';
+import 'chat/chat_room.dart';
 import 'common.dart';
+import 'fx/fx_background.dart';
 import 'fx/fx_colors.dart';
+import 'fx/fx_page_shell.dart';
 import 'doc_fill_page.dart';
 import 'editor_page.dart';
 import 'home_dark.dart';
@@ -49,8 +55,47 @@ class _DashboardState extends State<Dashboard> {
   /// «Маълумоти ман» — барои салом (ном) ва акси профил дар саҳифаи асосӣ.
   MyInfo myInfo = const MyInfo();
 
-  /// Номи салом: аввал аз Supabase, вагарна аз «Маълумоти ман».
-  String get greetName => userName.isNotEmpty ? userName : myInfo.firstName;
+  /// Номи салом: аввал аз Профил («Маълумоти ман»), вагарна аз бақайдгирӣ (Supabase).
+  String get greetName {
+    final local = greetingName(myInfo.fullName);
+    return local.isNotEmpty ? local : greetingName(userName);
+  }
+
+  /// Аз ному насаб номро барои салом мегирад:
+  /// «Каримов Шаҳром» → «Шаҳром», «Муҳаммад Каримов» → «Муҳаммад».
+  static String greetingName(String fullName) {
+    final words = fullName.trim().split(RegExp(r'\s+'))
+      ..removeWhere((w) => w.isEmpty);
+    if (words.isEmpty) return '';
+    const surname = ['ов', 'ова', 'ев', 'ева', 'ёв', 'ёва', 'зода', 'ён'];
+    final first = words.first.toLowerCase();
+    final pick = words.length > 1 && surname.any(first.endsWith)
+        ? words[1]
+        : words.first;
+    return pick[0].toUpperCase() + pick.substring(1);
+  }
+
+  /// Ном ва мактаби Профилро ба Supabase мефиристад — то админ,
+  /// «Ҳуҷҷатҳо», «Мушовир» ва компютерҳои дигар ҳамин номро бинанд.
+  Future<void> syncProfile(MyInfo info) async {
+    final name = info.fullName.trim();
+    if (name.isEmpty || !supabaseConfigured) return;
+    try {
+      final id = AuthService.user?.id;
+      if (id == null) return;
+      await supabase
+          .from('profiles')
+          .update({
+            'full_name': name,
+            if (info.school.trim().isNotEmpty) 'school': info.school.trim(),
+          })
+          .eq('id', id);
+      if (mounted) setState(() => userName = name);
+    } catch (_) {
+      // Бе интернет — бори дигар ҳангоми нигоҳдорӣ фиристода мешавад.
+    }
+  }
+
   Workspace get store => widget.workspace;
   Section section(int id) => widget.sections[id - 1];
 
@@ -66,6 +111,7 @@ class _DashboardState extends State<Dashboard> {
     final info = await MyInfo.load();
     await FxPrefs.load();
     if (mounted) setState(() => myInfo = info);
+    await syncProfile(info);
   }
 
   @override
@@ -102,9 +148,8 @@ class _DashboardState extends State<Dashboard> {
       if (!AuthService.signedIn) return;
       final profile = await AuthService.profile();
       final name = (profile?.fullName ?? '').trim();
-      // Танҳо номи аввал: «Муҳаммад Каримов» → «Муҳаммад».
-      final first = name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
-      if (mounted && first.isNotEmpty) setState(() => userName = first);
+      // Ному насаби пурра; номи салом дар greetName интихоб мешавад.
+      if (mounted && name.isNotEmpty) setState(() => userName = name);
     } catch (_) {
       // Бе интернет ё бе Supabase — салом бе ном.
     }
@@ -158,6 +203,57 @@ class _DashboardState extends State<Dashboard> {
     );
     if (mounted) setState(() {});
   }
+
+  /// Як чатро дар саҳифаи алоҳида мекушояд (бо заминаи зинда).
+  void openChat(Chat chat) {
+    chats.markRead(chat);
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (route) => Scaffold(
+          backgroundColor: Fx.deepSpace,
+          body: FxBackground(
+            child: SafeArea(
+              child: ListenableBuilder(
+                listenable: chats,
+                builder: (_, _) => ChatRoom(
+                  store: chats,
+                  chat: chat,
+                  workspace: store,
+                  sections: widget.sections,
+                  onBack: () => Navigator.pop(route),
+                  onAction: (action) {
+                    Navigator.pop(route);
+                    chatAction(action);
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// МТИТР AI — гуфтугӯ бо ёрдамчии зеҳни сунъӣ (ҳамон чат аз «Чатҳо»).
+  void openMtitr() => openChat(chats.aiChat);
+
+  /// «Хабарҳо» — эълонҳое, ки маъмурият навиштааст.
+  void openNews() => openChat(chats.announceChat);
+
+  /// Тестҳо — аввал «Технологияи иттилоотӣ», синфҳои 5–11.
+  void openTests() => Navigator.push<void>(
+    context,
+    MaterialPageRoute(builder: (_) => QuizPage(store)),
+  );
+
+  void openPython() => Navigator.push<void>(
+    context,
+    MaterialPageRoute(builder: (_) => const PythonPage()),
+  );
+
+  /// Китоби омӯзишӣ (PDF аз дохили барнома).
+  Future<void> openBook(StudyBook book) => runAction(context, book.open);
 
   void openAi() => Navigator.push<void>(
     context,
@@ -230,19 +326,46 @@ class _DashboardState extends State<Dashboard> {
         bindings: shortcuts,
         child: Focus(
           autofocus: true,
-          child: HomeDark(
-            store: store,
-            userName: greetName,
-            photo: myInfo.photo,
+          child: ListenableBuilder(
+            listenable: chats,
+            builder: (context, _) => HomeDark(
+              store: store,
+              userName: greetName,
+              photo: myInfo.photo,
+              page: page,
+              onSelectPage: goto,
+              onOpenSection: openSection,
+              onEditRecord: edit,
+              onReports: reports,
+              onOpenAi: openAi,
+              onNewLesson: () => newRecord(7),
+              onSearch: search,
+              onTheme: widget.onTheme,
+              onOpenMtitr: openMtitr,
+              onOpenTests: openTests,
+              onOpenPython: openPython,
+              onOpenBook: openBook,
+              onOpenNews: openNews,
+              newsCount: chats.announceChat.messages
+                  .where((m) => !m.system)
+                  .length,
+              newsUnread: chats.announceChat.unread,
+            ),
+          ),
+        ),
+      );
+    }
+    // «Намунаҳо» ва «Видео» — Liquid Glass бо заминаи зинда ва менюи шинокунанда.
+    if (page == 1 || page == 2) {
+      return CallbackShortcuts(
+        bindings: shortcuts,
+        child: Focus(
+          autofocus: true,
+          child: FxPageShell(
             page: page,
             onSelectPage: goto,
-            onOpenSection: openSection,
-            onEditRecord: edit,
-            onReports: reports,
-            onOpenAi: openAi,
-            onNewLesson: () => newRecord(7),
-            onSearch: search,
-            onTheme: widget.onTheme,
+            maxWidth: page == 1 ? 1320 : 1000,
+            child: content(),
           ),
         ),
       );
@@ -257,7 +380,10 @@ class _DashboardState extends State<Dashboard> {
           page: page,
           onSelectPage: goto,
           onTheme: widget.onTheme,
-          onInfoChanged: (info) => setState(() => myInfo = info),
+          onInfoChanged: (info) {
+            setState(() => myInfo = info);
+            syncProfile(info);
+          },
           onOpenHelper: () => goto(3),
         ),
       );

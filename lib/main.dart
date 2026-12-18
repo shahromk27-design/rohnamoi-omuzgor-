@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'cloud/auth_service.dart';
 import 'cloud/supabase_config.dart';
 import 'data.dart';
-import 'ui/app_theme.dart';
+import 'ui/fx/fx_theme.dart';
 import 'ui/dashboard.dart';
 import 'ui/login_page.dart';
 
@@ -70,9 +70,10 @@ class _GuideState extends State<Guide> {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Роҳнамои омӯзгор',
     debugShowCheckedModeBanner: false,
-    themeMode: widget.workspace.light ? ThemeMode.light : ThemeMode.dark,
-    theme: AppTheme.light,
-    darkTheme: AppTheme.dark,
+    // Ҳамаи саҳифаҳо — як тарҳи торики «Liquid Glass».
+    themeMode: ThemeMode.dark,
+    theme: fxAppTheme(),
+    darkTheme: fxAppTheme(),
     home: _home(),
   );
 }

@@ -1,6 +1,7 @@
 // lib/ui/home_dark.dart
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../books/study_books.dart';
 import '../content/holidays.dart';
 import '../data.dart';
 import 'calendar_panel.dart' show recordDays;
@@ -42,6 +43,13 @@ class HomeDark extends StatelessWidget {
     required this.onNewLesson,
     required this.onSearch,
     required this.onTheme,
+    required this.onOpenMtitr,
+    required this.onOpenTests,
+    required this.onOpenPython,
+    required this.onOpenBook,
+    required this.onOpenNews,
+    this.newsCount = 0,
+    this.newsUnread = 0,
     this.photo,
     super.key,
   });
@@ -52,6 +60,14 @@ class HomeDark extends StatelessWidget {
   final Future<void> Function(int id) onOpenSection;
   final void Function(Record record) onEditRecord;
   final VoidCallback onReports, onOpenAi, onNewLesson, onSearch, onTheme;
+
+  /// «Амалҳои зуд»: МТИТР AI, тестҳои ТИ, Python ва китобҳои омӯзишӣ.
+  final VoidCallback onOpenMtitr, onOpenTests, onOpenPython;
+  final void Function(StudyBook book) onOpenBook;
+
+  /// «Хабарҳо» — эълонҳои маъмурият (канали «Эълонҳои мактаб»).
+  final VoidCallback onOpenNews;
+  final int newsCount, newsUnread;
 
   /// Акси профил (аз «Профил»), агар бошад.
   final Uint8List? photo;
@@ -140,7 +156,6 @@ class HomeDark extends StatelessWidget {
   // ---------- Боло ----------
 
   Widget _topBar(bool wide) {
-    final news = store.records.where((r) => r.section == 29).length;
     final initial = userName.trim().isEmpty
         ? ''
         : userName.trim().characters.first.toUpperCase();
@@ -193,7 +208,7 @@ class HomeDark extends StatelessWidget {
           onPressed: onTheme,
           icon: const Icon(Icons.light_mode_outlined, color: Dark.text),
         ),
-        FxBell(active: news > 0, onTap: () => onOpenSection(29)),
+        FxBell(active: newsUnread > 0, onTap: onOpenNews),
         const SizedBox(width: 4),
         InkWell(
           customBorder: const CircleBorder(),
@@ -283,7 +298,6 @@ class HomeDark extends StatelessWidget {
     final docs = store.records
         .where((r) => r.section != 29 && r.section != 33)
         .length;
-    final news = store.records.where((r) => r.section == 29).length;
     final tests = store.records.where((r) => r.section == 33).length;
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
@@ -304,9 +318,9 @@ class HomeDark extends StatelessWidget {
       DarkStat(
         icon: Icons.campaign_outlined,
         color: Dark.teal,
-        value: news,
-        label: 'Хабарҳо',
-        onTap: () => onOpenSection(29),
+        value: newsCount,
+        label: newsUnread > 0 ? 'Хабарҳо · $newsUnread нав' : 'Хабарҳо',
+        onTap: onOpenNews,
       ),
       DarkStat(
         icon: Icons.event_outlined,
@@ -325,60 +339,60 @@ class HomeDark extends StatelessWidget {
     ];
     final actions = [
       DarkAction(
-        icon: Icons.description_outlined,
-        color: Dark.sky,
-        title: 'Конспект',
-        subtitle: 'Нақшаи дарс',
-        onTap: () => onOpenSection(7),
-      ),
-      DarkAction(
-        icon: Icons.bar_chart_rounded,
-        color: Dark.teal,
-        title: 'Ҳисобот',
-        subtitle: 'Семоҳа ва солона',
-        onTap: onReports,
-      ),
-      DarkAction(
         icon: Icons.folder_copy_outlined,
         color: Dark.amber,
-        title: 'Ҳуҷҷатҳо',
-        subtitle: 'Фармон ва мактуб',
-        onTap: () => onOpenSection(8),
+        title: 'Ҳуҷҷатҳои муфид',
+        subtitle: 'Намунаҳо ва китобҳо',
+        onTap: () => onSelectPage(1),
+      ),
+      DarkAction(
+        icon: Icons.auto_awesome,
+        color: Dark.purple,
+        title: 'МТИТР AI',
+        subtitle: 'Ёрдамчии зеҳни сунъӣ',
+        onTap: onOpenMtitr,
       ),
       DarkAction(
         icon: Icons.quiz_outlined,
-        color: Dark.purple,
-        title: 'Тестҳо',
-        subtitle: '9 фан, синфҳои 5–11',
-        onTap: () => onOpenSection(33),
-      ),
-      DarkAction(
-        icon: Icons.calendar_month_outlined,
-        color: Dark.pink,
-        title: 'Тақвим',
-        subtitle: 'Идҳо ва чорабиниҳо',
-        onTap: () => onOpenSection(12),
-      ),
-      DarkAction(
-        icon: Icons.menu_book_rounded,
         color: Dark.teal,
-        title: 'Китобхона',
-        subtitle: 'Синфҳои 1–11',
-        onTap: () => onOpenSection(25),
+        title: 'Тестҳо',
+        subtitle: 'ТИ · 5–11 · 25 савол',
+        onTap: onOpenTests,
       ),
       DarkAction(
         icon: Icons.code_rounded,
         color: Dark.sky,
         title: 'Python',
-        subtitle: '16 дарси интерактивӣ',
-        onTap: () => onOpenSection(34),
+        subtitle: 'Омӯзиш аз сифр',
+        onTap: onOpenPython,
       ),
       DarkAction(
-        icon: Icons.auto_awesome,
+        icon: Icons.translate_rounded,
+        color: Dark.pink,
+        title: 'Забони русӣ',
+        subtitle: 'Аз сифр · PDF',
+        onTap: () => onOpenBook(StudyBook.russian),
+      ),
+      DarkAction(
+        icon: Icons.language_rounded,
+        color: Dark.sky,
+        title: 'Забони англисӣ',
+        subtitle: 'Аз сифр · PDF',
+        onTap: () => onOpenBook(StudyBook.english),
+      ),
+      DarkAction(
+        icon: Icons.g_translate_rounded,
+        color: Dark.amber,
+        title: 'Забони чинӣ',
+        subtitle: 'Аз сифр · PDF',
+        onTap: () => onOpenBook(StudyBook.chinese),
+      ),
+      DarkAction(
+        icon: Icons.psychology_rounded,
         color: Dark.purple,
-        title: 'Ёвари AI',
-        subtitle: 'Пешнавис ва таҳлил',
-        onTap: onOpenAi,
+        title: 'Зеҳни сунъӣ',
+        subtitle: 'Аз сифр · PDF',
+        onTap: () => onOpenBook(StudyBook.ai),
       ),
     ];
 
@@ -389,21 +403,6 @@ class HomeDark extends StatelessWidget {
       const SizedBox(height: 18),
       const DarkHeading('Амалҳои зуд'),
       _grid(actions, extent: 112, wideColumns: 4),
-      const SizedBox(height: 14),
-      DarkTile(
-        icon: Icons.memory_rounded,
-        color: Dark.sky,
-        title: 'Технологияҳои иттилоотӣ',
-        subtitle: 'Синфхонаи ТИ · таҷҳизот ва бехатарӣ',
-        onTap: () => onOpenSection(31),
-      ),
-      DarkTile(
-        icon: Icons.school_outlined,
-        color: Dark.teal,
-        title: 'Кабинети хонанда',
-        subtitle: 'Тестҳо, китобҳо ва пешрафт',
-        onTap: () => onOpenSection(33),
-      ),
     ];
   }
 

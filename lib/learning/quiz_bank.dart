@@ -1,6 +1,7 @@
 // lib/learning/quiz_bank.dart
 import 'quiz_informatics.dart';
 import 'quiz_informatics_extra.dart';
+import 'quiz_informatics_more.dart';
 import 'quiz_languages.dart';
 import 'quiz_math.dart';
 import 'quiz_sciences.dart';
@@ -13,7 +14,11 @@ export 'quiz_types.dart';
 final Map<String, Map<int, List<Question>>> quizBank = {
   'Технологияи иттилоотӣ': {
     for (final grade in informaticsQuiz.keys)
-      grade: [...informaticsQuiz[grade]!, ...?informaticsExtra[grade]],
+      grade: [
+        ...informaticsQuiz[grade]!,
+        ...?informaticsExtra[grade],
+        ...?informaticsMore[grade],
+      ],
   },
   'Математика': mathQuiz,
   'Забони тоҷикӣ': tajikQuiz,

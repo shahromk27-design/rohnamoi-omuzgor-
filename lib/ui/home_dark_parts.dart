@@ -272,10 +272,13 @@ class DarkTile extends StatelessWidget {
 class DarkHero extends StatelessWidget {
   const DarkHero({
     required this.onTemplates,
-    required this.onNewLesson,
+    this.onNewLesson,
     super.key,
   });
-  final VoidCallback onTemplates, onNewLesson;
+  final VoidCallback onTemplates;
+
+  /// Дигар истифода намешавад (тугмаи «+ Конспекти нав» хориҷ шуд).
+  final VoidCallback? onNewLesson;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -344,18 +347,6 @@ class DarkHero extends StatelessWidget {
                             shadowColor: Dark.blue,
                           ),
                           child: const Text('Намунаҳо'),
-                        ),
-                        OutlinedButton(
-                          onPressed: onNewLesson,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: BorderSide(
-                              color: Dark.cyan.withValues(alpha: .6),
-                            ),
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(horizontal: 22),
-                          ),
-                          child: const Text('+ Конспекти нав'),
                         ),
                       ],
                     ),

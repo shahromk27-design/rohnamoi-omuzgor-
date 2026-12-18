@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import '../chat/mtitr_ai.dart';
 import '../data.dart';
 import '../office.dart';
 import 'common.dart';
@@ -72,27 +73,23 @@ class _AiPanelState extends State<AiPanel> {
   ].join('\n');
 
   Future<void> generate() async {
-    if (widget.store.endpoint.isEmpty) {
-      message(context, 'Сервери AI-ро аз Танзимот пайваст кунед.');
+    if (!MtitrAi.configured(widget.store)) {
+      message(context, 'Ба ҳисоби худ ворид шавед — МТИТР AI тавассути интернет кор мекунад.');
       return;
     }
     if (input.text.trim().isEmpty) {
       message(context, 'Мавзӯъ ё вазифаро ворид кунед.');
       return;
     }
-    final token = await ask(
-      context,
-      'Зеҳни сунъӣ',
-      'Рамзи сервер',
-      secret: true,
-    );
-    if (token == null || token.isEmpty || !mounted) return;
+    String? token;
+    if (MtitrAi.needsToken(widget.store)) {
+      token = await ask(context, 'Зеҳни сунъӣ', 'Рамзи сервер', secret: true);
+      if (token == null || token.isEmpty || !mounted) return;
+    }
     setState(() => busy = true);
     await runAction(context, () async {
-      final result = await backend(widget.store, '/api/ai', token, {
-        'prompt': prompt(),
-      });
-      if (mounted) output.text = result['text'] as String;
+      final text = await MtitrAi.complete(widget.store, prompt(), token: token);
+      if (mounted) output.text = text;
     });
     if (mounted) setState(() => busy = false);
   }

@@ -104,7 +104,7 @@ class _ChatRoomState extends State<ChatRoom> {
           id: store.nextId(),
           author: 'МТИТР AI',
           text:
-              'МТИТР AI ҳоло пайваст нест. Суроғаи серверро дар Профил → Танзимот → «Сервери AI» гузоред.\n'
+              'МТИТР AI ҳоло пайваст нест. Ба ҳисоби худ ворид шавед (интернет лозим аст).\n'
               'То он вақт дар бораи барнома аз мушовир пурсед.',
           time: DateTime.now(),
           mine: false,
@@ -115,17 +115,20 @@ class _ChatRoomState extends State<ChatRoom> {
       );
       return;
     }
-    var token = MtitrAi.sessionToken;
-    if (token == null || token.isEmpty) {
-      token = await ask(context, 'МТИТР AI', 'Рамзи сервер', secret: true);
-      if (token == null || token.trim().isEmpty || !mounted) return;
-      MtitrAi.sessionToken = token.trim();
+    // Рамзи сервер танҳо барои сервери кӯҳна лозим аст (на барои Supabase).
+    if (MtitrAi.needsToken(widget.workspace)) {
+      var token = MtitrAi.sessionToken;
+      if (token == null || token.isEmpty) {
+        token = await ask(context, 'МТИТР AI', 'Рамзи сервер', secret: true);
+        if (token == null || token.trim().isEmpty || !mounted) return;
+        MtitrAi.sessionToken = token.trim();
+      }
     }
     setState(() => aiBusy = true);
     try {
       final answer = await MtitrAi.ask(
         widget.workspace,
-        MtitrAi.sessionToken!,
+        MtitrAi.sessionToken,
         chat.messages,
       );
       store.reply(
@@ -147,7 +150,7 @@ class _ChatRoomState extends State<ChatRoom> {
       store.reply(
         chat,
         _aiError(
-          'Пайваст ба сервери AI нашуд. Интернет ва суроғаи серверро санҷед.',
+          'Пайваст ба МТИТР AI нашуд. Интернетро санҷед.',
         ),
       );
     } finally {

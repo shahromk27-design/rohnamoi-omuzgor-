@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../chat/mtitr_ai.dart';
 import '../../cloud/auth_service.dart';
 import '../../cloud/supabase_config.dart';
 import '../../data.dart';
@@ -237,16 +238,6 @@ class _ProfileSettingsState extends State<ProfileSettings> {
     children: [
       _group([
         _switch(
-          icon: Icons.dark_mode_outlined,
-          title: 'Мавзӯи торик',
-          subtitle: 'Барои саҳифаҳои дигари барнома',
-          value: !store.light,
-          onChanged: (_) {
-            widget.onTheme();
-            setState(() {});
-          },
-        ),
-        _switch(
           icon: Icons.motion_photos_pause_outlined,
           title: 'Камтар ҳаракат',
           subtitle: 'Аниматсияҳоро хомӯш мекунад (барои компютерҳои заиф)',
@@ -258,12 +249,14 @@ class _ProfileSettingsState extends State<ProfileSettings> {
         ),
         _row(
           icon: Icons.auto_awesome,
-          title: 'МТИТР AI · сервер',
-          subtitle: store.endpoint.isEmpty
-              ? 'Пайваст нашудааст — пахш кунед'
+          title: 'МТИТР AI',
+          subtitle: MtitrAi.cloud
+              ? 'Пайваст тавассути Supabase (OpenAI)'
+              : store.endpoint.isEmpty
+              ? 'Пайваст нашудааст — ба ҳисоб ворид шавед'
               : store.endpoint,
-          onTap: configureServer,
-          trailing: _checkButton(),
+          onTap: MtitrAi.cloud ? () {} : configureServer,
+          trailing: MtitrAi.cloud ? null : _checkButton(),
         ),
       ]),
       const SizedBox(height: 12),
