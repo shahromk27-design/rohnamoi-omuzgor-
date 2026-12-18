@@ -8,6 +8,7 @@ import '../office_tpl/roles.dart';
 import '../ui/app_theme.dart';
 import '../ui/common.dart';
 import '../ui/dialogs.dart';
+import 'namuna_actions.dart';
 import 'namuna_cards.dart';
 import 'namuna_detail_page.dart';
 import 'namuna_models.dart';
@@ -210,36 +211,6 @@ class _NamunaViewState extends State<NamunaView> {
     }
   }
 
-  Future<void> openMyDoc(UserDoc d) => runAction(context, () async {
-    final opened = await NamunaSync.openMyDoc(d);
-    if (mounted) {
-      message(
-        context,
-        opened
-            ? 'Дар Word/WPS кушода шуд. Пас аз ислоҳ Ctrl+S кунед.'
-            : 'Файл нигоҳ дошта шуд. Пас аз ислоҳ «Фиристодани файли тайёр»-ро пахш кунед.',
-      );
-    }
-  });
-
-  Future<void> replaceMyDoc(UserDoc d) => runAction(context, () async {
-    final doc = await NamunaSync.pickAndSubmit(replace: d);
-    if (doc != null && mounted) {
-      message(context, '«${doc.title}» (в${doc.version}) фиристода шуд.');
-    }
-  });
-
-  Future<void> deleteMyDoc(UserDoc d) async {
-    if (!await confirm(
-      context,
-      'Нест кардани ҳуҷҷат',
-      '«${d.title}» аз «Ҳуҷҷатҳои ман» нест карда мешавад.',
-    )) {
-      return;
-    }
-    if (mounted) await runAction(context, () => NamunaRepo.deleteMyDoc(d));
-  }
-
   // ---------- Намуд ----------
 
   @override
@@ -393,9 +364,9 @@ class _NamunaViewState extends State<NamunaView> {
                 if (i > 0) const Divider(height: 1, indent: 64),
                 MyDocTile(
                   doc: d,
-                  onOpen: () => openMyDoc(d),
-                  onReplace: () => replaceMyDoc(d),
-                  onDelete: () => deleteMyDoc(d),
+                  onOpen: () => openMyDocAction(context, d),
+                  onReplace: () => replaceMyDocAction(context, d),
+                  onDelete: () => deleteMyDocAction(context, d),
                 ),
               ],
             ],

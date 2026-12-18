@@ -1,4 +1,5 @@
 // lib/namuna/namuna_detail_page.dart
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../office.dart';
@@ -7,6 +8,7 @@ import '../office_tpl/xlsx_template.dart';
 import '../ui/app_theme.dart';
 import '../ui/common.dart';
 import '../ui/tpl/tpl_preview.dart';
+import 'namuna_actions.dart';
 import 'namuna_cards.dart';
 import 'namuna_models.dart';
 import 'namuna_repo.dart';
@@ -32,7 +34,37 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
   );
   bool busy = false;
 
+  /// Ҳуҷҷатҳои ман, ки аз ҳамин намуна сохта шудаанд (Realtime).
+  List<UserDoc> mine = const [];
+  bool showMine = false;
+  StreamSubscription<List<UserDoc>>? sub;
+
   DocTemplate get t => widget.template;
+
+  @override
+  void initState() {
+    super.initState();
+    sub = NamunaRepo.watchMyDocs().listen((all) {
+      final list = [
+        for (final d in all)
+          if (d.templateId == t.id) d,
+      ];
+      setState(() {
+        // Пас аз Ctrl+S ҳуҷҷати нав пайдо шуд — рӯйхат худкор кушода мешавад.
+        if (list.length > mine.length && _savedHere) showMine = true;
+        mine = list;
+      });
+    }, onError: (Object _) {});
+  }
+
+  /// Пас аз «Кушодан дар Word» — то нигоҳдории аввал рӯйхатро кушоем.
+  bool _savedHere = false;
+
+  @override
+  void dispose() {
+    sub?.cancel();
+    super.dispose();
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (busy) return;
@@ -44,6 +76,7 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
   Future<void> openInOffice() => _run(() async {
     final data = await bytes;
     final opened = await NamunaSync.openTemplate(t, widget.categoryTitle, data);
+    _savedHere = true;
     if (!mounted) return;
     message(
       context,
@@ -59,6 +92,7 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
       categoryTitle: widget.categoryTitle,
     );
     if (doc != null && mounted) {
+      setState(() => showMine = true);
       message(context, '«${doc.title}» ба маъмурият фиристода шуд.');
     }
   });
@@ -108,6 +142,15 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
                 icon: const Icon(Icons.upload_file_rounded),
                 label: const Text('Фиристодани файли тайёр'),
               ),
+              OutlinedButton.icon(
+                onPressed: () => setState(() => showMine = !showMine),
+                icon: Icon(
+                  showMine
+                      ? Icons.folder_open_rounded
+                      : Icons.folder_shared_rounded,
+                ),
+                label: Text('Ҳуҷҷатҳои ман (${mine.length})'),
+              ),
               TextButton.icon(
                 onPressed: busy ? null : download,
                 icon: const Icon(Icons.download_rounded),
@@ -115,6 +158,7 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
               ),
             ],
           ),
+          if (showMine) _mineBox(context),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(12),
@@ -165,6 +209,61 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
       ),
     );
   }
+
+  /// Рӯйхати «Ҳуҷҷатҳои ман» аз ҳамин намуна.
+  Widget _mineBox(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Card(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                Icon(Icons.task_alt_rounded, color: Tones.teal.fg(context)),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Ҳуҷҷатҳои ман аз ин намуна',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Пӯшидан',
+                  onPressed: () => setState(() => showMine = false),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+          ),
+          if (mine.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Text(
+                'Ҳоло ҳуҷҷат нест. «Кушодан дар Word/WPS»-ро пахш кунед, '
+                'маълумоти худро нависед ва Ctrl+S кунед — ҳуҷҷат худкор дар ин ҷо пайдо мешавад.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
+            )
+          else
+            for (final (i, d) in mine.indexed) ...[
+              if (i > 0) const Divider(height: 1, indent: 64),
+              MyDocTile(
+                doc: d,
+                onOpen: () => openMyDocAction(context, d),
+                onReplace: () => replaceMyDocAction(context, d),
+                onDelete: () => deleteMyDocAction(context, d),
+              ),
+            ],
+        ],
+      ),
+    ),
+  );
 
   Widget _preview(BuildContext context, Uint8List data) {
     try {
