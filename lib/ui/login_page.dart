@@ -138,14 +138,15 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _header(ColorScheme scheme) => Column(
     children: [
-      Container(
-        width: 64,
-        height: 64,
-        decoration: BoxDecoration(
-          color: Tones.blue.bg(context),
-          borderRadius: BorderRadius.circular(18),
+      // Логотипи МТИТР
+      ClipOval(
+        child: Image.asset(
+          'assets/logo.png',
+          width: 96,
+          height: 96,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
         ),
-        child: Icon(Icons.school, size: 34, color: Tones.blue.fg(context)),
       ),
       const SizedBox(height: 12),
       const Text(

@@ -225,34 +225,54 @@ class _FxLogoState extends State<FxLogo> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
-    builder: (context, _) {
-      final t = controller.value;
-      return ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (rect) => LinearGradient(
-          begin: Alignment(-1 + t * 4 - 1.5, 0),
-          end: Alignment(1 + t * 4 - 1.5, 0),
-          colors: const [Fx.cyan, Colors.white, Fx.cyan],
-          stops: const [.35, .5, .65],
-        ).createShader(rect),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.code_rounded, size: 30),
-            const SizedBox(width: 8),
-            Text(
-              widget.name,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.2,
-              ),
-            ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      // Логотипи МТИТР (assets/logo.png)
+      Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(color: Fx.cyan.withValues(alpha: .45), blurRadius: 14),
           ],
         ),
-      );
-    },
+        child: ClipOval(
+          child: Image.asset(
+            'assets/logo.png',
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+          ),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Flexible(
+        child: AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) {
+            final t = controller.value;
+            return ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (rect) => LinearGradient(
+                begin: Alignment(-1 + t * 4 - 1.5, 0),
+                end: Alignment(1 + t * 4 - 1.5, 0),
+                colors: const [Fx.cyan, Colors.white, Fx.cyan],
+                stops: const [.35, .5, .65],
+              ).createShader(rect),
+              child: Text(
+                widget.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ],
   );
 }
