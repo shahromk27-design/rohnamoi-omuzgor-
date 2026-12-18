@@ -1,0 +1,190 @@
+// lib/namuna/namuna_detail_page.dart
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import '../office.dart';
+import '../office_tpl/docx_template.dart';
+import '../office_tpl/xlsx_template.dart';
+import '../ui/app_theme.dart';
+import '../ui/common.dart';
+import '../ui/tpl/tpl_preview.dart';
+import 'namuna_cards.dart';
+import 'namuna_models.dart';
+import 'namuna_repo.dart';
+import 'namuna_sync.dart';
+
+/// Саҳифаи як намуна: маълумот, пешнамоиш ва тугмаҳои Word/WPS.
+class NamunaDetailPage extends StatefulWidget {
+  const NamunaDetailPage({
+    required this.template,
+    required this.categoryTitle,
+    super.key,
+  });
+  final DocTemplate template;
+  final String categoryTitle;
+
+  @override
+  State<NamunaDetailPage> createState() => _NamunaDetailPageState();
+}
+
+class _NamunaDetailPageState extends State<NamunaDetailPage> {
+  late final Future<Uint8List> bytes = NamunaRepo.downloadTemplate(
+    widget.template,
+  );
+  bool busy = false;
+
+  DocTemplate get t => widget.template;
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (busy) return;
+    setState(() => busy = true);
+    await runAction(context, action);
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> openInOffice() => _run(() async {
+    final data = await bytes;
+    final opened = await NamunaSync.openTemplate(t, widget.categoryTitle, data);
+    if (!mounted) return;
+    message(
+      context,
+      opened
+          ? 'Дар Word/WPS кушода шуд. Ҳар бор Ctrl+S кунед — ҳуҷҷат худкор ба маъмурият меравад.'
+          : 'Файл нигоҳ дошта шуд. Онро дар WPS пур кунед ва баъд «Фиристодани файли тайёр»-ро пахш кунед.',
+    );
+  });
+
+  Future<void> sendReady() => _run(() async {
+    final doc = await NamunaSync.pickAndSubmit(
+      template: t,
+      categoryTitle: widget.categoryTitle,
+    );
+    if (doc != null && mounted) {
+      message(context, '«${doc.title}» ба маъмурият фиристода шуд.');
+    }
+  });
+
+  Future<void> download() => _run(() async {
+    await saveBytes('${safeName(t.title)}.${t.kind.extension}', await bytes);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final due = t.dueDate;
+    return Scaffold(
+      appBar: AppBar(title: Text(t.title)),
+      body: CenteredList(
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              NamunaBadge(widget.categoryTitle, Tones.purple),
+              NamunaBadge(
+                t.kind.label,
+                t.kind == DocKind.xlsx ? Tones.teal : Tones.blue,
+              ),
+              if (t.isNew) const NamunaBadge('НАВ', Tones.red),
+              if (due != null)
+                NamunaBadge('Мӯҳлат: то ${shortDate(due)}', Tones.amber),
+            ],
+          ),
+          if (t.description.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(t.description, style: const TextStyle(height: 1.5)),
+          ],
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              FilledButton.icon(
+                onPressed: busy ? null : openInOffice,
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: const Text('Кушодан дар Word/WPS'),
+              ),
+              OutlinedButton.icon(
+                onPressed: busy ? null : sendReady,
+                icon: const Icon(Icons.upload_file_rounded),
+                label: const Text('Фиристодани файли тайёр'),
+              ),
+              TextButton.icon(
+                onPressed: busy ? null : download,
+                icon: const Icon(Icons.download_rounded),
+                label: const Text('Боргирӣ'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Tones.blue.bg(context),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              NamunaSync.isDesktop
+                  ? 'Ҳуҷҷат дар Word ё WPS айнан мисли файли маъмурият кушода мешавад. '
+                        'Пур кунед ва Ctrl+S кунед — нусха худкор бо номи шумо ба маъмурият меравад. '
+                        'Онро дар «Ҳуҷҷатҳои ман» мебинед.'
+                  : 'Файлро нигоҳ доред, дар WPS пур кунед ва баъд «Фиристодани файли тайёр»-ро пахш кунед.',
+              style: TextStyle(color: Tones.blue.fg(context), height: 1.45),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Пешнамоиш',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Намуди дақиқ (ҳошияҳо, расмҳо, шрифтҳо) — дар Word/WPS.',
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 10),
+          FutureBuilder<Uint8List>(
+            future: bytes,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return _note(context, 'Файл бор нашуд. Интернетро санҷед.');
+              }
+              final data = snap.data;
+              if (data == null) {
+                return const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              return _preview(context, data);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _preview(BuildContext context, Uint8List data) {
+    try {
+      return t.kind == DocKind.xlsx
+          ? XlsxPreview(XlsxTemplate.parse(data).preview(const {}))
+          : DocxPreview(DocxTemplate.parse(data).preview(const {}));
+    } catch (_) {
+      return _note(
+        context,
+        'Пешнамоиш барои ин файл дастрас нест. «Кушодан дар Word/WPS»-ро пахш кунед.',
+      );
+    }
+  }
+
+  Widget _note(BuildContext context, String text) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Tones.amber.bg(context),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(text, style: TextStyle(color: Tones.amber.fg(context))),
+  );
+}
