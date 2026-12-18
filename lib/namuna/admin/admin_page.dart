@@ -1,6 +1,7 @@
 // lib/namuna/admin/admin_page.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../books/admin_books_tab.dart';
 import '../../chat/support_service.dart';
 import '../../office_tpl/roles.dart';
 import '../namuna_models.dart';
@@ -97,6 +98,7 @@ class _NamunaAdminPageState extends State<NamunaAdminPage> {
         ),
         text: 'Мушовир',
       ),
+      const Tab(icon: Icon(Icons.menu_book_rounded), text: 'Китобҳо'),
       if (isAdmin)
         const Tab(icon: Icon(Icons.groups_rounded), text: 'Ёрдамчиён'),
     ];
@@ -105,6 +107,7 @@ class _NamunaAdminPageState extends State<NamunaAdminPage> {
       AdminTemplatesTab(categories: categories, templates: templates),
       AdminDocsTab(docs: docs),
       AdminSupportTab(threads: threads),
+      const AdminBooksTab(),
       if (isAdmin) const AdminHelpersTab(),
     ];
     return DefaultTabController(

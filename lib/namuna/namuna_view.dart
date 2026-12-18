@@ -7,6 +7,7 @@ import '../data.dart';
 import '../office_tpl/roles.dart';
 import '../ui/app_theme.dart';
 import '../ui/common.dart';
+import '../books/books_page.dart';
 import 'admin/admin_page.dart';
 import 'namuna_actions.dart';
 import 'namuna_cards.dart';
@@ -190,6 +191,8 @@ class _NamunaViewState extends State<NamunaView> {
           if (!filtering && myDocs.isNotEmpty) _myDocs(context),
         ],
         if (!filtering) ...[
+          const SizedBox(height: 18),
+          _booksCard(context),
           const NamunaHeading(
             text: 'Пур кардан дар барнома',
             icon: Icons.edit_document,
@@ -315,6 +318,60 @@ class _NamunaViewState extends State<NamunaView> {
         onTap: () => openTemplate(t),
       );
     },
+  );
+
+  /// Даромадгоҳ ба «Китобҳои дарсӣ» (синфҳои 1–11).
+  Widget _booksCard(BuildContext context) => Material(
+    color: Tones.red.bg(context),
+    borderRadius: BorderRadius.circular(18),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => const BooksPage()),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: Tones.red.fg(context),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.menu_book_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Китобҳои дарсӣ',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: Tones.red.fg(context),
+                    ),
+                  ),
+                  Text(
+                    'Синфҳои 1–11 · ҳамаи фанҳо · PDF',
+                    style: TextStyle(color: Tones.red.fg(context)),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: Tones.red.fg(context)),
+          ],
+        ),
+      ),
+    ),
   );
 
   Widget _note(BuildContext context, String text) => Container(
