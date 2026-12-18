@@ -68,8 +68,12 @@ class TemplateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final t = template;
-    final excel = t.kind == DocKind.xlsx;
-    final tone = excel ? Tones.teal : Tones.blue;
+    final excel = t.kind.isExcel;
+    final tone = t.kind.isPdf
+        ? Tones.red
+        : excel
+        ? Tones.teal
+        : Tones.blue;
     final due = t.dueDate;
     return Material(
       color: scheme.surface,
@@ -95,7 +99,9 @@ class TemplateCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
-                      excel
+                      t.kind.isPdf
+                          ? Icons.picture_as_pdf_rounded
+                          : excel
                           ? Icons.table_chart_rounded
                           : Icons.description_rounded,
                       color: tone.fg(context),
@@ -183,7 +189,7 @@ class MyDocTile extends StatelessWidget {
     return ListTile(
       onTap: onOpen,
       leading: Icon(
-        doc.kind == DocKind.xlsx
+        doc.kind.isExcel
             ? Icons.table_chart_outlined
             : Icons.description_outlined,
         color: Tones.teal.fg(context),

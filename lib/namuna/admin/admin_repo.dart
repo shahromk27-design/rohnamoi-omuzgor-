@@ -52,7 +52,7 @@ class AdminRepo {
   ) => _guard(() async {
     final kind = DocKind.fromFileName(fileName);
     if (kind == null) {
-      throw const FormatException('Танҳо .docx ё .xlsx қабул мешавад.');
+      throw const FormatException('Танҳо Word, Excel ё PDF қабул мешавад.');
     }
     final stamp = DateTime.now().millisecondsSinceEpoch;
     final path = '${t.categoryId}/${t.id}_$stamp.${kind.extension}';

@@ -6,7 +6,9 @@ import 'namuna_models.dart';
 import 'namuna_repo.dart';
 
 /// Равзанаи «Бор кардани намуна» (танҳо барои админ ва ёрдамчӣ).
-/// Натиҷа: true — намуна бор шуд.
+/// Якчанд файлро якбора интихоб кардан мумкин аст: Word (.docx, .doc),
+/// Excel (.xlsx, .xls) ва PDF. Номи ҳар намуна аз номи файл гирифта мешавад.
+/// Натиҷа: true — ақаллан як намуна бор шуд.
 Future<bool> showNamunaUpload(
   BuildContext context,
   List<DocCategory> categories, {
@@ -28,36 +30,41 @@ class _UploadDialog extends StatefulWidget {
 }
 
 class _UploadDialogState extends State<_UploadDialog> {
+  /// Номи намуна (танҳо вақте ки як файл интихоб шудааст).
   final title = TextEditingController();
-  final description = TextEditingController();
   late String? categoryId =
       widget.initialCategory ?? widget.categories.firstOrNull?.id;
-  PlatformFile? file;
+  List<PlatformFile> files = const [];
   DateTime? due;
   String? error;
+  String? progress;
   bool busy = false;
+
+  static String nameOf(String fileName) =>
+      fileName.replaceAll(RegExp(r'\.[A-Za-z0-9]+$'), '').trim();
 
   @override
   void dispose() {
     title.dispose();
-    description.dispose();
     super.dispose();
   }
 
   Future<void> pick() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['docx', 'xlsx'],
+      allowedExtensions: DocKind.extensions,
+      allowMultiple: true,
       withData: true,
     );
-    final f = result?.files.firstOrNull;
-    if (f == null) return;
+    final picked = [
+      for (final f in result?.files ?? const <PlatformFile>[])
+        if (f.bytes != null && DocKind.fromFileName(f.name) != null) f,
+    ];
+    if (picked.isEmpty) return;
     setState(() {
-      file = f;
+      files = picked;
       error = null;
-      if (title.text.trim().isEmpty) {
-        title.text = f.name.replaceAll(RegExp(r'\.(docx|xlsx)$'), '');
-      }
+      title.text = picked.length == 1 ? nameOf(picked.first.name) : '';
     });
   }
 
@@ -73,48 +80,70 @@ class _UploadDialogState extends State<_UploadDialog> {
   }
 
   Future<void> upload() async {
-    final f = file;
-    final bytes = f?.bytes;
-    final problem = categoryId == null
-        ? 'Категорияро интихоб кунед.'
-        : title.text.trim().isEmpty
-        ? 'Номи намунаро нависед.'
-        : f == null || bytes == null
-        ? 'Файли Word ё Excel-ро интихоб кунед.'
-        : null;
-    if (problem != null || f == null || bytes == null) {
-      setState(() => error = problem);
+    final category = categoryId;
+    if (category == null) {
+      setState(() => error = 'Категорияро интихоб кунед.');
+      return;
+    }
+    if (files.isEmpty) {
+      setState(() => error = 'Файлҳоро интихоб кунед.');
       return;
     }
     setState(() {
       busy = true;
       error = null;
     });
-    try {
-      await NamunaRepo.uploadTemplate(
-        categoryId: categoryId!,
-        title: title.text,
-        fileName: f.name,
-        bytes: bytes,
-        description: description.text,
-        dueDate: due,
-      );
-      if (mounted) Navigator.pop(context, true);
-    } on FormatException catch (e) {
-      if (mounted) setState(() => error = e.message);
-    } finally {
-      if (mounted) setState(() => busy = false);
+    var done = 0;
+    final failed = <String>[];
+    for (final (i, f) in files.indexed) {
+      if (mounted) setState(() => progress = '${i + 1} / ${files.length}');
+      final name = files.length == 1 && title.text.trim().isNotEmpty
+          ? title.text.trim()
+          : nameOf(f.name);
+      try {
+        await NamunaRepo.uploadTemplate(
+          categoryId: category,
+          title: name.isEmpty ? 'Намуна' : name,
+          fileName: f.name,
+          bytes: f.bytes!,
+          dueDate: due,
+        );
+        done++;
+      } on FormatException {
+        failed.add(f.name);
+      }
     }
+    if (!mounted) return;
+    if (failed.isEmpty) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() {
+      busy = false;
+      progress = null;
+      files = [
+        for (final f in files)
+          if (failed.contains(f.name)) f,
+      ];
+      error =
+          '$done бор шуд, ${failed.length} бор нашуд: ${failed.join(', ')}. '
+          'Интернетро санҷед ва боз «Бор кардан»-ро пахш кунед.';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final d = due;
+    final label = files.isEmpty
+        ? 'Интихоби файлҳо (Word, Excel, PDF)'
+        : files.length == 1
+        ? files.first.name
+        : '${files.length} файл интихоб шуд';
     return AlertDialog(
       title: const Text('Бор кардани намуна'),
       content: SizedBox(
-        width: 460,
+        width: 480,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -122,44 +151,62 @@ class _UploadDialogState extends State<_UploadDialog> {
             children: [
               DropdownButtonFormField<String>(
                 initialValue: categoryId,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Категория'),
                 items: [
                   for (final c in widget.categories)
-                    DropdownMenuItem(value: c.id, child: Text(c.title)),
+                    DropdownMenuItem(
+                      value: c.id,
+                      child: Text(c.title, overflow: TextOverflow.ellipsis),
+                    ),
                 ],
                 onChanged: busy ? null : (v) => setState(() => categoryId = v),
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: busy ? null : pick,
-                icon: const Icon(Icons.attach_file_rounded),
-                label: Text(
-                  file?.name ?? 'Интихоби файл (.docx ё .xlsx)',
-                  overflow: TextOverflow.ellipsis,
+              SizedBox(
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : pick,
+                  icon: const Icon(Icons.attach_file_rounded),
+                  label: Text(label, overflow: TextOverflow.ellipsis),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: title,
-                enabled: !busy,
-                decoration: const InputDecoration(labelText: 'Номи намуна'),
+              const SizedBox(height: 6),
+              Text(
+                'Якчанд файлро якбора интихоб кардан мумкин аст (Ctrl + пахш).',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: description,
-                enabled: !busy,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Шарҳ барои омӯзгорон (ихтиёрӣ)',
+              if (files.length == 1) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: title,
+                  enabled: !busy,
+                  decoration: const InputDecoration(labelText: 'Номи намуна'),
                 ),
-              ),
+              ],
+              if (files.length > 1) ...[
+                const SizedBox(height: 10),
+                for (final f in files.take(8))
+                  Text(
+                    '• ${nameOf(f.name)}  (${DocKind.fromFileName(f.name)?.label ?? ''})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                if (files.length > 8)
+                  Text(
+                    '… ва боз ${files.length - 8}',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+              ],
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      d == null ? 'Мӯҳлат нест' : 'Мӯҳлат: то ${shortDate(d)}',
+                      d == null
+                          ? 'Мӯҳлат нест (ихтиёрӣ)'
+                          : 'Мӯҳлат: то ${shortDate(d)}',
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                   ),
@@ -176,6 +223,7 @@ class _UploadDialogState extends State<_UploadDialog> {
                   ),
                 ],
               ),
+              if (progress != null) Text('Бор шуда истодааст: $progress'),
               if (error != null) ...[
                 const SizedBox(height: 8),
                 Text(error!, style: TextStyle(color: scheme.error)),

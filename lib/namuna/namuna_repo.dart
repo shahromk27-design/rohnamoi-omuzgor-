@@ -143,7 +143,7 @@ class NamunaRepo {
     final kind = DocKind.fromFileName(fileName);
     if (kind == null) {
       throw const FormatException(
-        'Танҳо файлҳои Word (.docx) ва Excel (.xlsx) қабул мешаванд.',
+        'Танҳо файлҳои Word, Excel ва PDF қабул мешаванд.',
       );
     }
     final path = '$categoryId/${_uuid()}.${kind.extension}';
@@ -165,6 +165,14 @@ class NamunaRepo {
       'due_date': dueDate?.toIso8601String().substring(0, 10),
     });
   });
+
+  /// Нашр ё пинҳон кардани намуна (омӯзгорон пинҳонро намебинанд).
+  static Future<void> setPublished(DocTemplate t, bool value) => _guard(
+    () => supabase
+        .from('doc_templates')
+        .update({'published': value})
+        .eq('id', t.id),
+  );
 
   static Future<void> deleteTemplate(DocTemplate t) => _guard(() async {
     await supabase.storage.from(_tplBucket).remove([t.filePath]);
@@ -207,7 +215,7 @@ class NamunaRepo {
     if (s == '403' || e.message.toLowerCase().contains('policy')) {
       return 'Барои ин файл ҳуқуқ надоред.';
     }
-    if (s == '413') return 'Файл аз 20 МБ калон аст.';
+    if (s == '413') return 'Файл аз 50 МБ калон аст.';
     if (s == '404') return 'Файл ёфт нашуд.';
     return 'Хатои файл: ${e.message}';
   }

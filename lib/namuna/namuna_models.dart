@@ -1,26 +1,47 @@
 // lib/namuna/namuna_models.dart
 
-/// Навъи файл: Word ё Excel.
+/// Навъи файл: Word (.docx, .doc), Excel (.xlsx, .xls) ё PDF.
 enum DocKind {
   docx,
-  xlsx;
+  doc,
+  xlsx,
+  xls,
+  pdf;
 
-  String get label => this == docx ? 'Word' : 'Excel';
+  /// Ҳамаи навъҳое, ки бор кардан мумкин аст.
+  static const extensions = ['docx', 'doc', 'xlsx', 'xls', 'pdf'];
+
+  bool get isExcel => this == xlsx || this == xls;
+  bool get isPdf => this == pdf;
+
+  /// Word ва Excel пур карда мешаванд; PDF танҳо хонда мешавад.
+  bool get editable => !isPdf;
+
+  /// Пешнамоиш дар барнома (танҳо .docx ва .xlsx).
+  bool get canPreview => this == docx || this == xlsx;
+
+  String get label => isPdf
+      ? 'PDF'
+      : isExcel
+      ? 'Excel'
+      : 'Word';
   String get extension => name;
-  String get mime => this == docx
-      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  String get mime => switch (this) {
+    docx =>
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    doc => 'application/msword',
+    xlsx => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    xls => 'application/vnd.ms-excel',
+    pdf => 'application/pdf',
+  };
 
-  static DocKind parse(Object? value) => value == 'xlsx' ? xlsx : docx;
+  static DocKind parse(Object? value) =>
+      DocKind.values.where((k) => k.name == value).firstOrNull ?? docx;
 
-  /// Аз номи файл (.docx / .xlsx). Дигар формат — null.
+  /// Аз номи файл. Навъи дигар — null.
   static DocKind? fromFileName(String name) {
     final ext = name.split('.').last.toLowerCase();
-    return switch (ext) {
-      'docx' => docx,
-      'xlsx' => xlsx,
-      _ => null,
-    };
+    return DocKind.values.where((k) => k.name == ext).firstOrNull;
   }
 }
 

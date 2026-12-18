@@ -71,7 +71,7 @@ class _AdminTemplatesTabState extends State<AdminTemplatesTab> {
   Future<void> replaceFile(DocTemplate t) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['docx', 'xlsx'],
+      allowedExtensions: DocKind.extensions,
       withData: true,
     );
     final f = result?.files.firstOrNull;
@@ -161,7 +161,7 @@ class _AdminTemplatesTabState extends State<AdminTemplatesTab> {
   }
 
   Widget _row(BuildContext context, DocTemplate t) {
-    final excel = t.kind == DocKind.xlsx;
+    final excel = t.kind.isExcel;
     final due = t.dueDate;
     final info = [
       categoryTitle(t.categoryId),
@@ -174,8 +174,17 @@ class _AdminTemplatesTabState extends State<AdminTemplatesTab> {
       child: ListTile(
         onTap: () => preview(t),
         leading: Icon(
-          excel ? Icons.table_chart_rounded : Icons.description_rounded,
-          color: (excel ? Tones.teal : Tones.blue).fg(context),
+          t.kind.isPdf
+              ? Icons.picture_as_pdf_rounded
+              : excel
+              ? Icons.table_chart_rounded
+              : Icons.description_rounded,
+          color: (t.kind.isPdf
+                  ? Tones.red
+                  : excel
+                  ? Tones.teal
+                  : Tones.blue)
+              .fg(context),
         ),
         title: Text(
           t.title,

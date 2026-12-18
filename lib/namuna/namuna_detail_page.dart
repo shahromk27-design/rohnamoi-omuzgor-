@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../office.dart';
+import '../open_in_office.dart' as launcher;
 import '../office_tpl/docx_template.dart';
 import '../office_tpl/xlsx_template.dart';
 import '../ui/app_theme.dart';
@@ -97,6 +98,11 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
     }
   });
 
+  /// PDF танҳо барои хондан кушода мешавад (ба маъмурият намеравад).
+  Future<void> openPdf() => _run(() async {
+    await launcher.openInOffice('${safeName(t.title)}.pdf', await bytes);
+  });
+
   Future<void> download() => _run(() async {
     await saveBytes('${safeName(t.title)}.${t.kind.extension}', await bytes);
   });
@@ -116,7 +122,7 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
               NamunaBadge(widget.categoryTitle, Tones.purple),
               NamunaBadge(
                 t.kind.label,
-                t.kind == DocKind.xlsx ? Tones.teal : Tones.blue,
+                t.kind.isPdf ? Tones.red : t.kind.isExcel ? Tones.teal : Tones.blue,
               ),
               if (t.isNew) const NamunaBadge('НАВ', Tones.red),
               if (due != null)
@@ -132,25 +138,36 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
             spacing: 10,
             runSpacing: 10,
             children: [
-              FilledButton.icon(
-                onPressed: busy ? null : openInOffice,
-                icon: const Icon(Icons.open_in_new_rounded),
-                label: const Text('Кушодан дар Word/WPS'),
-              ),
-              OutlinedButton.icon(
-                onPressed: busy ? null : sendReady,
-                icon: const Icon(Icons.upload_file_rounded),
-                label: const Text('Фиристодани файли тайёр'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => setState(() => showMine = !showMine),
-                icon: Icon(
-                  showMine
-                      ? Icons.folder_open_rounded
-                      : Icons.folder_shared_rounded,
+              if (t.kind.editable) ...[
+                FilledButton.icon(
+                  onPressed: busy ? null : openInOffice,
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  label: Text(
+                    t.kind.isExcel
+                        ? 'Кушодан дар Excel/WPS'
+                        : 'Кушодан дар Word/WPS',
+                  ),
                 ),
-                label: Text('Ҳуҷҷатҳои ман (${mine.length})'),
-              ),
+                OutlinedButton.icon(
+                  onPressed: busy ? null : sendReady,
+                  icon: const Icon(Icons.upload_file_rounded),
+                  label: const Text('Фиристодани файли тайёр'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => showMine = !showMine),
+                  icon: Icon(
+                    showMine
+                        ? Icons.folder_open_rounded
+                        : Icons.folder_shared_rounded,
+                  ),
+                  label: Text('Ҳуҷҷатҳои ман (${mine.length})'),
+                ),
+              ] else
+                FilledButton.icon(
+                  onPressed: busy ? null : openPdf,
+                  icon: const Icon(Icons.picture_as_pdf_rounded),
+                  label: const Text('Кушодан'),
+                ),
               TextButton.icon(
                 onPressed: busy ? null : download,
                 icon: const Icon(Icons.download_rounded),
@@ -158,7 +175,7 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
               ),
             ],
           ),
-          if (showMine) _mineBox(context),
+          if (showMine && t.kind.editable) _mineBox(context),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(12),
@@ -167,7 +184,9 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              NamunaSync.isDesktop
+              t.kind.isPdf
+                  ? 'Ин маводи PDF барои хондан аст. «Кушодан»-ро пахш кунед ё онро боргирӣ кунед.'
+                  : NamunaSync.isDesktop
                   ? 'Ҳуҷҷат дар Word ё WPS айнан мисли файли маъмурият кушода мешавад. '
                         'Пур кунед ва Ctrl+S кунед — нусха худкор бо номи шумо ба маъмурият меравад. '
                         'Онро дар «Ҳуҷҷатҳои ман» мебинед.'
@@ -175,36 +194,38 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
               style: TextStyle(color: Tones.blue.fg(context), height: 1.45),
             ),
           ),
-          const SizedBox(height: 20),
-          Text(
-            'Пешнамоиш',
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: scheme.onSurfaceVariant,
+          if (t.kind.canPreview) ...[
+            const SizedBox(height: 20),
+            Text(
+              'Пешнамоиш',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Намуди дақиқ (ҳошияҳо, расмҳо, шрифтҳо) — дар Word/WPS.',
-            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
-          FutureBuilder<Uint8List>(
-            future: bytes,
-            builder: (context, snap) {
-              if (snap.hasError) {
-                return _note(context, 'Файл бор нашуд. Интернетро санҷед.');
-              }
-              final data = snap.data;
-              if (data == null) {
-                return const Padding(
-                  padding: EdgeInsets.all(40),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              return _preview(context, data);
-            },
-          ),
+            const SizedBox(height: 4),
+            Text(
+              'Намуди дақиқ (ҳошияҳо, расмҳо, шрифтҳо) — дар Word/WPS.',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            FutureBuilder<Uint8List>(
+              future: bytes,
+              builder: (context, snap) {
+                if (snap.hasError) {
+                  return _note(context, 'Файл бор нашуд. Интернетро санҷед.');
+                }
+                final data = snap.data;
+                if (data == null) {
+                  return const Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return _preview(context, data);
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -267,7 +288,7 @@ class _NamunaDetailPageState extends State<NamunaDetailPage> {
 
   Widget _preview(BuildContext context, Uint8List data) {
     try {
-      return t.kind == DocKind.xlsx
+      return t.kind.isExcel
           ? XlsxPreview(XlsxTemplate.parse(data).preview(const {}))
           : DocxPreview(DocxTemplate.parse(data).preview(const {}));
     } catch (_) {

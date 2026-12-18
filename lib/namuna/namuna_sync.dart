@@ -99,7 +99,7 @@ class NamunaSync {
   }) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['docx', 'xlsx'],
+      allowedExtensions: const ['docx', 'doc', 'xlsx', 'xls'],
       withData: true,
     );
     final picked = result?.files.firstOrNull;
